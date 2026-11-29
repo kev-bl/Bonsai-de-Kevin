@@ -74,7 +74,14 @@
     <div class="modal-head"><div><div class="eyebrow">設定 · PRÉFÉRENCES</div><h2>Mon jardin</h2></div><button class="icon-btn" data-close="settings-dialog">✕</button></div>
     <p class="muted">Tes données sont enregistrées sur cet appareil. Pense à exporter une sauvegarde régulièrement.</p>
     <div class="settings-actions"><button class="btn secondary" id="export-data">Exporter mes données</button><label class="btn secondary import-label">Importer une sauvegarde<input type="file" id="import-data" accept="application/json"></label><button class="btn danger" id="reset-data">Réinitialiser les données</button></div>
-    <p class="tiny muted">Bonsai de Kevin · Version 2.0 · Carnet individuel</p>
+    <p class="tiny muted">Bonsai de Kevin · Version 2.1 · Carnet individuel</p>
+  </dialog>
+
+  <dialog id="viewer" class="viewer" aria-label="Photo en grand">
+    <div class="viewer-bar"><span id="viewer-caption"></span><div class="viewer-tools"><button type="button" class="viewer-btn" data-viewer="out" aria-label="Dézoomer">−</button><button type="button" class="viewer-btn" data-viewer="in" aria-label="Zoomer">＋</button><button type="button" class="viewer-btn" data-viewer="close" aria-label="Fermer">✕</button></div></div>
+    <div class="viewer-stage" id="viewer-stage"><img id="viewer-img" alt="" draggable="false"></div>
+    <button type="button" class="viewer-nav prev" data-viewer="prev" aria-label="Photo précédente">‹</button>
+    <button type="button" class="viewer-nav next" data-viewer="next" aria-label="Photo suivante">›</button>
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>

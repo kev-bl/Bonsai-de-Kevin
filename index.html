@@ -37,6 +37,11 @@
         <label>Date d'acquisition<input id="tree-date" type="date"></label>
       </div>
       <label>Emplacement<select id="tree-place"><option>Extérieur</option><option>Intérieur lumineux</option><option>Serre froide</option></select></label>
+      <div class="form-grid">
+        <label>Style<input id="tree-style" list="styles-list" placeholder="Ex. Informel droit"></label>
+        <label>Statut<select id="tree-status"><option value="collection">En collection</option><option value="sold">Vendu / offert</option><option value="dead">Décédé</option></select></label>
+      </div>
+      <datalist id="styles-list"><option value="Dressé formel (Chokkan)"><option value="Informel droit (Moyogi)"><option value="Penché (Shakan)"><option value="Cascade (Kengai)"><option value="Semi-cascade (Han-kengai)"><option value="Littéraire (Bunjin)"><option value="Battu par le vent (Fukinagashi)"><option value="Double tronc (Sokan)"><option value="Balai (Hokidachi)"><option value="Forêt (Yose-ue)"><option value="Sur rocher (Ishizuki)"></datalist>
       <label>Notes<textarea id="tree-notes" rows="3" placeholder="Âge estimé, provenance, particularités…"></textarea></label>
       <label class="file-label">Photo de l'arbre<input id="tree-photo" type="file" accept="image/*"></label>
       <div class="modal-actions"><button type="button" class="btn secondary" data-close="tree-dialog">Annuler</button><button class="btn primary" type="submit">Enregistrer l'arbre</button></div>
@@ -73,8 +78,8 @@
   <dialog id="settings-dialog" class="modal">
     <div class="modal-head"><div><div class="eyebrow">設定 · PRÉFÉRENCES</div><h2>Mon jardin</h2></div><button class="icon-btn" data-close="settings-dialog">✕</button></div>
     <p class="muted">Tes données sont enregistrées sur cet appareil. Pense à exporter une sauvegarde régulièrement.</p>
-    <div class="settings-actions"><button class="btn secondary" id="export-data">Exporter mes données</button><label class="btn secondary import-label">Importer une sauvegarde<input type="file" id="import-data" accept="application/json"></label><button class="btn danger" id="reset-data">Réinitialiser les données</button></div>
-    <p class="tiny muted">Bonsai de Kevin · Version 2.1 · Carnet individuel</p>
+    <div class="settings-actions"><button class="btn secondary" id="export-data">Exporter mes données</button><label class="btn secondary import-label">Importer une sauvegarde<input type="file" id="import-data" accept="application/json"></label><label class="btn secondary import-label">Importer un arbre partagé<input type="file" id="import-tree" accept="application/json,.json"></label><button class="btn danger" id="reset-data">Réinitialiser les données</button></div>
+    <p class="tiny muted">Bonsai de Kevin · Version 2.2 · Carnet individuel</p>
   </dialog>
 
   <dialog id="viewer" class="viewer" aria-label="Photo en grand">
@@ -82,6 +87,12 @@
     <div class="viewer-stage" id="viewer-stage"><img id="viewer-img" alt="" draggable="false"></div>
     <button type="button" class="viewer-nav prev" data-viewer="prev" aria-label="Photo précédente">‹</button>
     <button type="button" class="viewer-nav next" data-viewer="next" aria-label="Photo suivante">›</button>
+  </dialog>
+
+  <dialog id="compare" class="viewer compare" aria-label="Comparaison de photos">
+    <div class="viewer-bar"><span>Avant / après</span><div class="viewer-tools"><button type="button" class="viewer-btn" data-compare-close aria-label="Fermer">✕</button></div></div>
+    <div class="compare-body"><figure><img id="cmp-a" alt="Photo avant"><figcaption id="cmp-a-cap"></figcaption></figure><figure><img id="cmp-b" alt="Photo après"><figcaption id="cmp-b-cap"></figcaption></figure></div>
+    <p id="cmp-delta" class="compare-delta"></p>
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>

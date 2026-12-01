@@ -1,4 +1,4 @@
-/* Bonsai de Kevin — V2.2 */
+/* Bonsai de Kevin — V2.3 */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
@@ -40,7 +40,7 @@ function load() {
   catch { return normalize(seed()); }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(db)); schedulePushSync(); return true; }
   catch (e) {
     alert("Impossible d'enregistrer : l'espace de stockage de l'appareil est plein (souvent à cause des photos). Exporte une sauvegarde depuis les paramètres, puis supprime quelques photos.");
     return false;
@@ -714,7 +714,11 @@ document.addEventListener("change", async e => {
   if (!t.photo) t.photo = src;
   if (save()) { render(); toast("Photo ajoutée au carnet"); } else { t.photos.shift(); if (t.photo === src) t.photo = ""; render(); }
 });
-$("#open-settings").addEventListener("click", () => $("#settings-dialog").showModal());
+$("#open-settings").addEventListener("click", () => {
+  updatePushUI();
+  $("#settings-dialog").showModal();
+  const u = pushCfg().url; if (u) fetchPushKey(u).catch(() => {});
+});
 $("#export-data").addEventListener("click", () => { const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "bonsai-de-kevin-sauvegarde.json"; a.click(); URL.revokeObjectURL(a.href); toast("Sauvegarde exportée"); });
 $("#import-data").addEventListener("change", async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -732,6 +736,105 @@ $("#import-tree").addEventListener("change", async e => {
   e.target.value = "";
 });
 $("#reset-data").addEventListener("click", () => { if (confirm("Effacer toutes les données de ce jardin ? Cette action est irréversible.")) { db = normalize({ trees: [], events: [], tasks: [] }); save(); render(); $("#settings-dialog").close(); toast("Jardin réinitialisé"); } });
+
+/* ===== Notifications push (service gratuit Cloudflare — voir NOTIFICATIONS.md) ===== */
+const PUSH_KEY = "bonsai-kevin-push";
+function pushCfg() { try { return JSON.parse(localStorage.getItem(PUSH_KEY)) || {}; } catch { return {}; } }
+function setPushCfg(c) { try { localStorage.setItem(PUSH_KEY, JSON.stringify(c)); } catch {} }
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol.startsWith("http");
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function b64uToBytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+const isServiceUrl = u => /^https:\/\/[^/\s]+/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(u);
+const pushKeyCache = {};
+async function fetchPushKey(url) {
+  if (pushKeyCache[url]) return pushKeyCache[url];
+  const r = await fetch(url + "/vapid");
+  if (!r.ok) throw Error("HTTP " + r.status);
+  const j = await r.json();
+  if (!j.publicKey) throw Error("clé absente");
+  return (pushKeyCache[url] = j.publicKey);
+}
+function pushItems() {
+  const limit = addDays(today(), 60);
+  const care = upcoming().filter(u => u.date <= limit).map(u => ({ i: icon(u.type), v: u.kind === "wire" ? "Déposer le fil" : u.rt.verb, n: u.tree.name, d: u.date }));
+  const tasks = db.tasks.filter(t => !t.done && t.date && t.date <= limit).map(t => ({ i: "🌿", v: t.title, n: tree(t.treeId)?.name || "", d: t.date }));
+  return care.concat(tasks).slice(0, 200);
+}
+let pushTimer, lastPushBody = "";
+function schedulePushSync() {
+  const c = pushCfg(); if (!c.enabled || !c.url) return;
+  clearTimeout(pushTimer); pushTimer = setTimeout(() => syncPush(false), 1500);
+}
+async function syncPush(force) {
+  const c = pushCfg(); if (!c.enabled || !c.url || !pushSupported()) return false;
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) return false;
+    const body = JSON.stringify({ subscription: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: c.hour ?? 9, items: pushItems() });
+    if (!force && body === lastPushBody) return true;
+    const r = await fetch(c.url + "/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    if (!r.ok) throw Error("HTTP " + r.status);
+    lastPushBody = body; return true;
+  } catch { return false; }
+}
+function updatePushUI() {
+  const c = pushCfg(), el = $("#push-status"); if (!el) return;
+  if (c.url) $("#push-url").value = c.url;
+  $("#push-hour").value = String(c.hour ?? 9);
+  let t;
+  if (!pushSupported()) t = "Ce navigateur ne gère pas les notifications push." + (isIOS() ? " Sur iPhone : iOS 16.4 ou plus, et app ajoutée à l'écran d'accueil." : "");
+  else if (c.enabled && Notification.permission === "granted") t = `✅ Activées — un récapitulatif chaque jour à ${c.hour ?? 9} h`;
+  else if (Notification.permission === "denied") t = "Notifications bloquées dans les réglages de l'appareil : autorise-les pour cette app.";
+  else t = "Pas encore activées." + (isIOS() && !isStandalone() ? " Ajoute d'abord l'app à l'écran d'accueil." : "");
+  el.textContent = t;
+  $("#push-test").hidden = !c.enabled; $("#push-disable").hidden = !c.enabled;
+}
+async function enablePush() {
+  const url = ($("#push-url").value || "").trim().replace(/\/+$/, "");
+  const hour = parseInt($("#push-hour").value) || 9;
+  if (!isServiceUrl(url)) { alert("Colle l'adresse de ton service de notifications (elle commence par https://). Le guide NOTIFICATIONS.md explique comment l'obtenir."); return; }
+  if (!pushSupported()) { alert("Ce navigateur ne gère pas les notifications push." + (isIOS() ? " Sur iPhone, il faut iOS 16.4 ou plus et l'app ajoutée à l'écran d'accueil." : "")); return; }
+  if (isIOS() && !isStandalone()) { alert("Sur iPhone, ajoute d'abord l'app à l'écran d'accueil (bouton Partager → « Sur l'écran d'accueil »), puis ouvre-la depuis son icône et réessaie."); return; }
+  const permission = Notification.permission === "granted" ? Promise.resolve("granted") : Notification.requestPermission(); // à appeler dans le geste de l'utilisateur
+  try {
+    if ((await permission) !== "granted") { alert("Les notifications n'ont pas été autorisées. Tu peux les autoriser dans les réglages de l'appareil, pour cette app."); updatePushUI(); return; }
+    const key = await fetchPushKey(url), reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && pushCfg().key && pushCfg().key !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+    setPushCfg({ url, hour, key, endpoint: sub.endpoint, enabled: true });
+    const ok = await syncPush(true);
+    updatePushUI();
+    toast(ok ? "Notifications activées" : "Activées, mais la synchronisation a échoué : réessaie");
+  } catch (e) { alert("Activation impossible : " + ((e && e.message) || e) + "\n\nVérifie l'adresse du service (voir NOTIFICATIONS.md)."); }
+}
+async function disablePush() {
+  const c = pushCfg();
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    const endpoint = (sub && sub.endpoint) || c.endpoint;
+    if (endpoint && c.url) fetch(c.url + "/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) }).catch(() => {});
+    if (sub) await sub.unsubscribe();
+  } catch {}
+  setPushCfg({ ...c, enabled: false }); lastPushBody = ""; updatePushUI(); toast("Notifications désactivées");
+}
+async function testPush() {
+  const c = pushCfg(); if (!c.enabled) { alert("Active d'abord les notifications."); return; }
+  try {
+    await syncPush(true);
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    const r = await fetch(c.url + "/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) toast("Notification envoyée : elle arrive dans quelques secondes");
+    else alert("Échec de l'envoi (code " + (j.status || r.status) + ") : " + (j.detail || j.error || "erreur inconnue"));
+  } catch (e) { alert("Impossible de joindre le service : " + ((e && e.message) || e)); }
+}
+$("#push-enable").addEventListener("click", enablePush);
+$("#push-disable").addEventListener("click", disablePush);
+$("#push-test").addEventListener("click", testPush);
+$("#push-url").addEventListener("change", e => { const u = e.target.value.trim().replace(/\/+$/, ""); if (isServiceUrl(u)) fetchPushKey(u).catch(() => {}); });
+$("#push-hour").addEventListener("change", e => { const c = pushCfg(); if (c.enabled) { setPushCfg({ ...c, hour: parseInt(e.target.value) || 9 }); syncPush(true); updatePushUI(); } });
 
 /* ===== Visionneuse photo (zoom) ===== */
 const V = { list: [], i: 0, s: 1, x: 0, y: 0, pts: new Map(), d0: 0, s0: 1, lastTap: 0, moved: false, sx: 0 };
@@ -763,4 +866,5 @@ function vFocal(cx, cy) { const r = $("#viewer-stage").getBoundingClientRect(); 
 })();
 
 render();
+schedulePushSync();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});

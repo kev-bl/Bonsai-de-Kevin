@@ -148,3 +148,9 @@
 .compare figcaption{text-align:center;font-size:11px;color:#d9e2d3;padding:8px 2px}
 .compare-delta{margin:0;padding:6px 0 calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:#9fb39a}
 .viewer.compare[open]{display:flex;flex-direction:column}
+
+/* V2.3 — notifications */
+.push-box{border:1px solid var(--line);border-radius:16px;padding:14px;margin:16px 0;background:#f6f6ee}
+.push-box .muted{margin:8px 0 4px}
+.push-box .settings-actions{margin-top:12px}
+.push-box .tiny{margin-top:12px}

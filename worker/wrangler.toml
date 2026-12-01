@@ -1,7 +1,7 @@
 # Configuration du service de rappels (Cloudflare Workers, offre gratuite).
 # Le guide NOTIFICATIONS.md explique comment l'utiliser, pas à pas.
 
-name = "bonsai-rappels"
+name = "bonsai-de-kevin"
 main = "worker.js"
 compatibility_date = "2025-01-01"
 

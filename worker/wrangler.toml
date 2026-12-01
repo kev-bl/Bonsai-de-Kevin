@@ -13,7 +13,7 @@ crons = ["0 * * * *"]
 # (menu « Workers KV » → « Create instance »), puis coller son identifiant ci-dessous.
 [[kv_namespaces]]
 binding = "KV"
-id = "REMPLACE_PAR_L_IDENTIFIANT_KV"
+id = "0657a1612fe643db8bbd003843bc58b9"
 
 # Réglages facultatifs (enlève le « # » pour les activer) :
 # [vars]

@@ -1,0 +1,21 @@
+# Configuration du service de rappels (Cloudflare Workers, offre gratuite).
+# Le guide NOTIFICATIONS.md explique comment l'utiliser, pas à pas.
+
+name = "bonsai-rappels"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Le récapitulatif est vérifié toutes les heures (gratuit : 5 déclencheurs maximum par compte)
+[triggers]
+crons = ["0 * * * *"]
+
+# Espace de stockage. À faire une fois : créer un espace KV sur le site Cloudflare
+# (menu « Workers KV » → « Create instance »), puis coller son identifiant ci-dessous.
+[[kv_namespaces]]
+binding = "KV"
+id = "REMPLACE_PAR_L_IDENTIFIANT_KV"
+
+# Réglages facultatifs (enlève le « # » pour les activer) :
+# [vars]
+# VAPID_SUBJECT = "mailto:ton-adresse@exemple.fr"   # ton e-mail, utilisé pour identifier le service auprès d'Apple/Google
+# ALLOWED_ORIGIN = "https://ton-compte.github.io"    # n'accepte que les demandes venant de ton app

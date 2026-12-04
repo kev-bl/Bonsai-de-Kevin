@@ -162,8 +162,9 @@ async function runDigest(env, now = new Date()) {
 function cors(env, req) {
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Backup-Code",
+    "Access-Control-Expose-Headers": "X-Backup-Ts",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin"
   };
@@ -179,6 +180,35 @@ function cleanItems(items) {
     .map((x) => ({ i: clip(x.i, 8), v: clip(x.v, 80), n: clip(x.n, 60), d: String(x.d) }));
 }
 
+/* ---------- Sauvegarde automatique (une copie par code, remplacée à chaque envoi) ---------- */
+const BACKUP_MAX = 24 * 1024 * 1024; // une valeur KV peut faire 25 Mo
+const BACKUP_TTL = 400 * 24 * 3600;  // supprimée après ~13 mois sans nouvelle sauvegarde
+async function handleBackup(req, env, url, h) {
+  const code = req.headers.get("X-Backup-Code") || "";
+  if (!/^[A-Za-z0-9]{24,64}$/.test(code)) return json({ error: "Code de sauvegarde invalide" }, 400, h);
+  const key = "b:" + (await sha256hex(code)).slice(0, 40); // le code lui-même n'est jamais stocké
+  if (url.pathname === "/backup" && req.method === "PUT") {
+    const len = parseInt(req.headers.get("Content-Length") || "0");
+    if (len > BACKUP_MAX) return json({ error: "Sauvegarde trop volumineuse" }, 413, h);
+    const body = await req.text();
+    if (body.length > BACKUP_MAX) return json({ error: "Sauvegarde trop volumineuse" }, 413, h);
+    if (body.charCodeAt(0) !== 123) return json({ error: "Format invalide" }, 400, h);
+    const ts = new Date().toISOString();
+    await env.KV.put(key, body, { expirationTtl: BACKUP_TTL, metadata: { ts, size: body.length } });
+    return json({ ok: true, ts, size: body.length }, 200, h);
+  }
+  if (url.pathname === "/restore" && req.method === "POST") {
+    const r = await env.KV.getWithMetadata(key);
+    if (r.value === null) return json({ error: "Aucune sauvegarde pour ce code" }, 404, h);
+    return new Response(r.value, { status: 200, headers: { "Content-Type": "application/json", "X-Backup-Ts": (r.metadata && r.metadata.ts) || "", ...h } });
+  }
+  if (url.pathname === "/backup" && req.method === "DELETE") {
+    await env.KV.delete(key);
+    return json({ ok: true }, 200, h);
+  }
+  return json({ error: "Introuvable" }, 404, h);
+}
+
 async function handle(req, env) {
   const h = cors(env, req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -191,6 +221,7 @@ async function handle(req, env) {
 
   if (req.method === "GET" && url.pathname === "/") return new Response("Bonsai de Kevin — service de rappels : OK", { headers: h });
   if (req.method === "GET" && url.pathname === "/vapid") return json({ publicKey: (await getVapid(env)).pub }, 200, h);
+  if (url.pathname === "/backup" || url.pathname === "/restore") return handleBackup(req, env, url, h);
   if (req.method !== "POST") return json({ error: "Introuvable" }, 404, h);
 
   const raw = await req.text();

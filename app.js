@@ -40,7 +40,7 @@ function load() {
   catch { return normalize(seed()); }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); schedulePushSync(); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(db)); schedulePushSync(); scheduleBackup(); return true; }
   catch (e) {
     alert("Impossible d'enregistrer : l'espace de stockage de l'appareil est plein (souvent à cause des photos). Exporte une sauvegarde depuis les paramètres, puis supprime quelques photos.");
     return false;
@@ -715,7 +715,7 @@ document.addEventListener("change", async e => {
   if (save()) { render(); toast("Photo ajoutée au carnet"); } else { t.photos.shift(); if (t.photo === src) t.photo = ""; render(); }
 });
 $("#open-settings").addEventListener("click", () => {
-  updatePushUI();
+  updatePushUI(); updateBackupUI();
   $("#settings-dialog").showModal();
   const u = pushCfg().url; if (u) fetchPushKey(u).catch(() => {});
 });
@@ -865,6 +865,86 @@ function vFocal(cx, cy) { const r = $("#viewer-stage").getBoundingClientRect(); 
   $("#viewer").addEventListener("keydown", e => { if (e.key === "ArrowLeft") vShow(V.i - 1); if (e.key === "ArrowRight") vShow(V.i + 1); if (e.key === "+") vZoom(1.5, 0, 0); if (e.key === "-") vZoom(1 / 1.5, 0, 0); });
 })();
 
+/* ===== Sauvegarde automatique (même service Cloudflare : une copie par code, remplacée à chaque envoi) ===== */
+const BK_KEY = "bonsai-kevin-backup";
+const BK_MAX = 24 * 1024 * 1024;
+function bkCfg() { try { return JSON.parse(localStorage.getItem(BK_KEY)) || {}; } catch { return {}; } }
+function setBkCfg(c) { try { localStorage.setItem(BK_KEY, JSON.stringify(c)); } catch {} }
+const bkValidCode = c => /^[A-Za-z0-9]{24,64}$/.test(c);
+function bkNewCode() { const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", r = crypto.getRandomValues(new Uint8Array(32)); return Array.from(r, x => abc[x % abc.length]).join(""); }
+const bkDate = iso => { try { return new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+let bkTimer, bkDirty = false, bkBusy = false;
+function scheduleBackup() {
+  const c = bkCfg(); if (!c.enabled || !c.url || !c.code) return;
+  bkDirty = true; clearTimeout(bkTimer); bkTimer = setTimeout(() => runBackup(false), 20000);
+}
+async function runBackup(manual) {
+  const c = bkCfg(); if (!c.enabled || !c.url || !bkValidCode(c.code) || bkBusy) return false;
+  const body = JSON.stringify(db);
+  if (body.length > BK_MAX) { if (manual) alert("Tes données dépassent 24 Mo (surtout à cause des photos) : la sauvegarde automatique ne peut pas les envoyer. Exporte-les à la main."); return false; }
+  bkBusy = true;
+  try {
+    const r = await fetch(c.url + "/backup", { method: "PUT", headers: { "Content-Type": "application/json", "X-Backup-Code": c.code }, body });
+    if (!r.ok) throw Error("HTTP " + r.status);
+    const j = await r.json(); bkDirty = false;
+    setBkCfg({ ...bkCfg(), last: j.ts, size: j.size, error: "" });
+    if (manual) toast("Sauvegarde envoyée ✓");
+    return true;
+  } catch (e) { setBkCfg({ ...bkCfg(), error: "Dernier envoi impossible" }); if (manual) alert("Impossible d'envoyer la sauvegarde. Vérifie l'adresse du service et ta connexion."); return false; }
+  finally { bkBusy = false; updateBackupUI(); }
+}
+function updateBackupUI() {
+  const c = bkCfg(), el = $("#bk-status"); if (!el) return;
+  if (c.url) $("#bk-url").value = c.url;
+  if (c.code) $("#bk-code").value = c.code;
+  let t;
+  if (c.enabled) t = c.last ? `✅ Active — dernière copie le ${bkDate(c.last)} (${(c.size / 1024 / 1024 >= 1 ? (c.size / 1024 / 1024).toFixed(1) + " Mo" : Math.max(1, Math.round(c.size / 1024)) + " Ko")})` : "Active — première copie en cours…";
+  else t = "Pas encore activée. Une copie de tes données est envoyée à ton service quelques secondes après chaque modification, et remplace la précédente.";
+  if (c.enabled && c.error) t += " — " + c.error;
+  el.textContent = t;
+  $("#bk-enable").hidden = !!c.enabled; $("#bk-now").hidden = !c.enabled; $("#bk-disable").hidden = !c.enabled;
+}
+$("#bk-enable").addEventListener("click", async () => {
+  const url = ($("#bk-url").value || "").trim().replace(/\/+$/, "");
+  let code = ($("#bk-code").value || "").trim();
+  if (!isServiceUrl(url)) { alert("Colle l'adresse de ton service (elle commence par https://)."); return; }
+  const given = !!code;
+  if (!code) code = bkNewCode();
+  if (!bkValidCode(code)) { alert("Ce code n'est pas valide (24 à 64 lettres et chiffres). Laisse le champ vide pour en créer un."); return; }
+  if (given) { // un code déjà utilisé : ne pas écraser une sauvegarde existante sans prévenir
+    try {
+      const r = await fetch(url + "/restore", { method: "POST", headers: { "X-Backup-Code": code } });
+      if (r.ok && !confirm("Une sauvegarde existe déjà avec ce code.\n\nLa remplacer par les données de cet appareil ? Pour la récupérer à la place, annule puis touche « Restaurer ma sauvegarde ».")) return;
+    } catch {}
+  }
+  setBkCfg({ url, code, enabled: true }); $("#bk-code").value = code; updateBackupUI();
+  if (await runBackup(true)) alert("Sauvegarde automatique activée.\n\nNote bien ton code, il sert à tout restaurer si tu réinstalles l'app :\n\n" + code);
+});
+$("#bk-now").addEventListener("click", () => runBackup(true));
+$("#bk-disable").addEventListener("click", async () => {
+  const c = bkCfg();
+  if (confirm("Supprimer aussi la copie stockée en ligne ?\n\nOK : on la supprime. Annuler : on la garde, mais elle ne sera plus mise à jour.")) {
+    try { await fetch(c.url + "/backup", { method: "DELETE", headers: { "X-Backup-Code": c.code } }); } catch {}
+  }
+  setBkCfg({ ...c, enabled: false }); updateBackupUI(); toast("Sauvegarde automatique désactivée");
+});
+$("#bk-restore").addEventListener("click", async () => {
+  const url = ($("#bk-url").value || "").trim().replace(/\/+$/, ""), code = ($("#bk-code").value || "").trim();
+  if (!isServiceUrl(url) || !bkValidCode(code)) { alert("Pour restaurer, remplis l'adresse du service et ton code de sauvegarde."); return; }
+  try {
+    const r = await fetch(url + "/restore", { method: "POST", headers: { "X-Backup-Code": code } });
+    if (r.status === 404) { alert("Aucune sauvegarde trouvée pour ce code."); return; }
+    if (!r.ok) throw Error();
+    const ts = r.headers.get("X-Backup-Ts"), data = JSON.parse(await r.text());
+    if (!Array.isArray(data.trees) || !Array.isArray(data.events) || !Array.isArray(data.tasks)) throw Error();
+    if (!confirm(`Remplacer les données de cet appareil par la sauvegarde${ts ? " du " + bkDate(ts) : ""} (${data.trees.length} arbre${data.trees.length > 1 ? "s" : ""}) ?`)) return;
+    db = normalize(data); setBkCfg({ url, code, enabled: true, last: ts || undefined, size: JSON.stringify(data).length });
+    save(); render(); updateBackupUI(); toast("Sauvegarde restaurée ✓");
+  } catch { alert("Impossible de restaurer : vérifie l'adresse, le code et ta connexion."); }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && bkDirty) runBackup(false); });
+
 render();
 schedulePushSync();
+scheduleBackup();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});

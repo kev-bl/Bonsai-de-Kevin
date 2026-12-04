@@ -87,6 +87,14 @@
       <div class="settings-actions"><button type="button" class="btn primary" id="push-enable">Activer les notifications</button><button type="button" class="btn secondary" id="push-test" hidden>Envoyer une notification test</button><button type="button" class="btn secondary" id="push-disable" hidden>Désactiver</button></div>
       <p class="tiny muted">Service gratuit à installer une seule fois : suis le guide NOTIFICATIONS.md de ton dépôt.</p>
     </div>
+    <div class="push-box">
+      <div class="eyebrow">保存 · SAUVEGARDE AUTOMATIQUE</div>
+      <p class="muted" id="bk-status"></p>
+      <label>Adresse de ton service<input id="bk-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://bonsai-de-kevin.xxx.workers.dev"></label>
+      <label>Code de sauvegarde<input id="bk-code" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Laisse vide pour en créer un"></label>
+      <div class="settings-actions"><button type="button" class="btn primary" id="bk-enable">Activer la sauvegarde automatique</button><button type="button" class="btn secondary" id="bk-now" hidden>Sauvegarder maintenant</button><button type="button" class="btn secondary" id="bk-restore">Restaurer ma sauvegarde</button><button type="button" class="btn secondary" id="bk-disable" hidden>Désactiver</button></div>
+      <p class="tiny muted">Garde ton code dans un endroit sûr (Notes, gestionnaire de mots de passe) : c'est lui qui permet de tout retrouver si tu réinstalles l'app.</p>
+    </div>
     <div class="settings-actions"><button class="btn secondary" id="export-data">Exporter mes données</button><label class="btn secondary import-label">Importer une sauvegarde<input type="file" id="import-data" accept="application/json"></label><label class="btn secondary import-label">Importer un arbre partagé<input type="file" id="import-tree" accept="application/json,.json"></label><button class="btn danger" id="reset-data">Réinitialiser les données</button></div>
     <p class="tiny muted">Bonsai de Kevin · Version 2.3 · Carnet individuel</p>
   </dialog>

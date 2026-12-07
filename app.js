@@ -129,27 +129,125 @@ const UNITS = { d: "jour(s)", w: "semaine(s)", m: "mois", y: "an(s)" };
 /* Rythmes indicatifs : [unité, hiver, printemps, été, automne] — 0 = pause */
 const PRESETS = {
   generic: { label: "Générique", Arrosage: ["d", 6, 3, 2, 4], Fertilisation: ["w", 0, 3, 0, 4], Taille: ["m", 0, 2, 2, 3], Rempotage: ["y", 0, 2, 0, 0] },
-  pine: { label: "Pin (noir, sylvestre…)", Arrosage: ["d", 7, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 3, 2, 0, 3], Rempotage: ["y", 0, 2, 0, 0] },
-  ficus: { label: "Ficus", Arrosage: ["d", 6, 3, 2, 3], Fertilisation: ["w", 4, 2, 2, 3], Taille: ["m", 0, 1, 1, 0], Rempotage: ["y", 0, 2, 2, 0] },
-  maple: { label: "Érable (Acer)", Arrosage: ["d", 5, 2, 1, 2], Fertilisation: ["w", 0, 3, 0, 4], Taille: ["m", 3, 1, 2, 0], Rempotage: ["y", 0, 2, 0, 0] },
-  juniper: { label: "Genévrier", Arrosage: ["d", 8, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 0, 2, 2, 3], Rempotage: ["y", 0, 3, 0, 0] },
-  elm: { label: "Orme de Chine", Arrosage: ["d", 6, 3, 1, 3], Fertilisation: ["w", 0, 3, 3, 4], Taille: ["m", 2, 1, 1, 2], Rempotage: ["y", 0, 2, 0, 0] },
-  olive: { label: "Olivier", Arrosage: ["d", 10, 4, 3, 5], Fertilisation: ["w", 0, 4, 4, 6], Taille: ["m", 3, 2, 2, 3], Rempotage: ["y", 0, 3, 0, 0] },
-  azalea: { label: "Azalée (Satsuki)", Arrosage: ["d", 5, 2, 1, 3], Fertilisation: ["w", 0, 3, 0, 4], Taille: ["m", 0, 0, 2, 0], Rempotage: ["y", 0, 0, 2, 0] },
-  boxwood: { label: "Buis", Arrosage: ["d", 7, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 0, 1, 1, 2], Rempotage: ["y", 0, 2, 0, 0] },
-  jade: { label: "Crassula / Jade", Arrosage: ["d", 21, 10, 7, 12], Fertilisation: ["w", 0, 6, 6, 0], Taille: ["m", 0, 3, 3, 0], Rempotage: ["y", 0, 2, 0, 0] }
+  pine: { label: "Pin (noir, sylvestre…)", g: "Conifères", Arrosage: ["d", 7, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 3, 2, 0, 3], Rempotage: ["y", 0, 2, 0, 0] },
+  ficus: { label: "Ficus", g: "Intérieur et tropicales", Arrosage: ["d", 6, 3, 2, 3], Fertilisation: ["w", 4, 2, 2, 3], Taille: ["m", 0, 1, 1, 0], Rempotage: ["y", 0, 2, 2, 0] },
+  maple: { label: "Érable (Acer)", g: "Feuillus caducs", Arrosage: ["d", 5, 2, 1, 2], Fertilisation: ["w", 0, 3, 0, 4], Taille: ["m", 3, 1, 2, 0], Rempotage: ["y", 0, 2, 0, 0] },
+  juniper: { label: "Genévrier", g: "Conifères", Arrosage: ["d", 8, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 0, 2, 2, 3], Rempotage: ["y", 0, 3, 0, 0] },
+  elm: { label: "Orme de Chine", g: "Feuillus caducs", Arrosage: ["d", 6, 3, 1, 3], Fertilisation: ["w", 0, 3, 3, 4], Taille: ["m", 2, 1, 1, 2], Rempotage: ["y", 0, 2, 0, 0] },
+  olive: { label: "Olivier", g: "Persistants et méditerranéens", Arrosage: ["d", 10, 4, 3, 5], Fertilisation: ["w", 0, 4, 4, 6], Taille: ["m", 3, 2, 2, 3], Rempotage: ["y", 0, 3, 0, 0] },
+  azalea: { label: "Azalée (Satsuki)", g: "Fleurs et fruits", Arrosage: ["d", 5, 2, 1, 3], Fertilisation: ["w", 0, 3, 0, 4], Taille: ["m", 0, 0, 2, 0], Rempotage: ["y", 0, 0, 2, 0] },
+  boxwood: { label: "Buis", g: "Persistants et méditerranéens", Arrosage: ["d", 7, 3, 2, 4], Fertilisation: ["w", 0, 4, 0, 4], Taille: ["m", 0, 1, 1, 2], Rempotage: ["y", 0, 2, 0, 0] },
 };
+/* Préréglages supplémentaires (rythmes indicatifs, à ajuster selon ton climat et ton arbre) */
+const PRESET_GROUPS = ["Conifères", "Feuillus caducs", "Fleurs et fruits", "Persistants et méditerranéens", "Intérieur et tropicales"];
+const P = (label, g, Arrosage, Fertilisation, Taille, Rempotage) => ({ label, g, Arrosage, Fertilisation, Taille, Rempotage });
+Object.assign(PRESETS, {
+  /* Conifères */
+  cedar: P("Cèdre (Cedrus)", "Conifères", ["d", 8, 4, 2, 4], ["w", 0, 4, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 3, 0, 0]),
+  larch: P("Mélèze (Larix)", "Conifères", ["d", 10, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 3, 1, 2, 0], ["y", 0, 2, 0, 0]),
+  spruce: P("Épicéa (Picea)", "Conifères", ["d", 8, 3, 2, 4], ["w", 0, 4, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 3, 0, 0]),
+  yew: P("If (Taxus)", "Conifères", ["d", 8, 3, 2, 4], ["w", 0, 4, 0, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  cypress: P("Cyprès (Chamaecyparis, Cupressus)", "Conifères", ["d", 7, 3, 2, 3], ["w", 0, 4, 0, 4], ["m", 0, 1, 1, 2], ["y", 0, 3, 0, 0]),
+  baldcypress: P("Cyprès chauve / Cryptomère / Métaséquoia", "Conifères", ["d", 5, 2, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 1, 0, 0]),
+  /* Feuillus caducs */
+  beech: P("Hêtre (Fagus)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 2, 0], ["y", 0, 2, 0, 0]),
+  hornbeam: P("Charme (Carpinus)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  zelkova: P("Zelkova (Keyaki)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 2, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  oak: P("Chêne (Quercus)", "Feuillus caducs", ["d", 7, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  birch: P("Bouleau (Betula)", "Feuillus caducs", ["d", 6, 2, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  willow: P("Saule (Salix)", "Feuillus caducs", ["d", 4, 1, 1, 2], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 1, 0, 0]),
+  linden: P("Tilleul (Tilia)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  rowan: P("Sorbier (Sorbus)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  ginkgo: P("Ginkgo", "Feuillus caducs", ["d", 8, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  /* Fleurs et fruits */
+  prunus: P("Cerisier / Prunier / Abricotier du Japon (Prunus)", "Fleurs et fruits", ["d", 6, 2, 1, 3], ["w", 0, 3, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  crabapple: P("Pommetier (Malus)", "Fleurs et fruits", ["d", 6, 2, 1, 3], ["w", 0, 3, 0, 4], ["m", 0, 2, 2, 3], ["y", 0, 2, 0, 0]),
+  quince: P("Cognassier du Japon (Chaenomeles)", "Fleurs et fruits", ["d", 6, 3, 2, 3], ["w", 0, 3, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  hawthorn: P("Aubépine (Crataegus)", "Fleurs et fruits", ["d", 6, 3, 2, 3], ["w", 0, 3, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  cotoneaster: P("Cotonéaster / Pyracantha", "Fleurs et fruits", ["d", 7, 3, 2, 4], ["w", 0, 3, 0, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  wisteria: P("Glycine (Wisteria)", "Fleurs et fruits", ["d", 8, 2, 1, 3], ["w", 0, 3, 3, 0], ["m", 0, 2, 1, 3], ["y", 0, 2, 0, 0]),
+  pomegranate: P("Grenadier (Punica)", "Fleurs et fruits", ["d", 10, 3, 2, 5], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 3], ["y", 0, 2, 0, 0]),
+  fig: P("Figuier (Ficus carica)", "Fleurs et fruits", ["d", 8, 3, 2, 4], ["w", 0, 3, 3, 0], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  camellia: P("Camélia", "Fleurs et fruits", ["d", 6, 3, 2, 3], ["w", 0, 3, 0, 4], ["m", 0, 2, 0, 0], ["y", 0, 2, 0, 0]),
+  crapemyrtle: P("Lilas des Indes (Lagerstroemia)", "Fleurs et fruits", ["d", 10, 3, 2, 4], ["w", 0, 3, 3, 0], ["m", 3, 0, 2, 0], ["y", 0, 2, 0, 0]),
+  jasmine: P("Jasmin", "Fleurs et fruits", ["d", 7, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  citrus: P("Agrume (citronnier, kumquat, calamondin)", "Fleurs et fruits", ["d", 8, 4, 3, 5], ["w", 4, 3, 2, 3], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  /* Persistants et méditerranéens */
+  myrtle: P("Myrte (Myrtus)", "Persistants et méditerranéens", ["d", 7, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  laurel: P("Laurier (Laurus)", "Persistants et méditerranéens", ["d", 8, 4, 3, 5], ["w", 0, 4, 4, 5], ["m", 0, 2, 2, 3], ["y", 0, 2, 0, 0]),
+  holly: P("Houx (Ilex)", "Persistants et méditerranéens", ["d", 7, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  pistachio: P("Pistachier lentisque (Pistacia)", "Persistants et méditerranéens", ["d", 8, 4, 2, 5], ["w", 0, 4, 4, 5], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  /* Intérieur et tropicales */
+  carmona: P("Carmona (thé de Fukien)", "Intérieur et tropicales", ["d", 4, 2, 1, 2], ["w", 4, 2, 2, 3], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  serissa: P("Serissa (arbre aux mille étoiles)", "Intérieur et tropicales", ["d", 4, 2, 2, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  sageretia: P("Sageretia", "Intérieur et tropicales", ["d", 4, 2, 1, 2], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  schefflera: P("Schefflera (arbre-ombrelle)", "Intérieur et tropicales", ["d", 8, 4, 3, 5], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  pachira: P("Pachira (châtaignier de Guyane)", "Intérieur et tropicales", ["d", 10, 5, 3, 6], ["w", 0, 4, 4, 6], ["m", 0, 2, 2, 0], ["y", 0, 2, 0, 0]),
+  bougainvillea: P("Bougainvillier", "Intérieur et tropicales", ["d", 10, 3, 2, 5], ["w", 0, 2, 2, 4], ["m", 0, 2, 2, 3], ["y", 0, 2, 0, 0]),
+  hibiscus: P("Hibiscus", "Intérieur et tropicales", ["d", 6, 2, 1, 3], ["w", 0, 2, 2, 3], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  /* Génériques par grande famille (pour une espèce qui n'est pas dans la liste) */
+  g_conifer: P("Conifère (générique)", "Conifères", ["d", 8, 3, 2, 4], ["w", 0, 4, 0, 4], ["m", 0, 2, 2, 0], ["y", 0, 3, 0, 0]),
+  g_deciduous: P("Feuillu caduc (générique)", "Feuillus caducs", ["d", 6, 3, 1, 3], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  g_evergreen: P("Feuillu persistant (générique)", "Persistants et méditerranéens", ["d", 7, 3, 2, 4], ["w", 0, 3, 3, 4], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0]),
+  g_tropical: P("Tropical d'intérieur (générique)", "Intérieur et tropicales", ["d", 6, 3, 2, 4], ["w", 4, 2, 2, 3], ["m", 0, 1, 1, 2], ["y", 0, 2, 0, 0])
+});
+function presetOptions(sel) {
+  const opt = ([k, p]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${p.label}</option>`;
+  const all = Object.entries(PRESETS), byLabel = (x, y) => x[1].label.localeCompare(y[1].label, "fr");
+  return all.filter(([, p]) => !p.g).map(opt).join("") + PRESET_GROUPS.map(g => `<optgroup label="${g}">${all.filter(([, p]) => p.g === g).sort(byLabel).map(opt).join("")}</optgroup>`).join("");
+}
 function guessPreset(t) {
   const s = norm(`${t.species || ""} ${t.name || ""}`);
-  if (/\bpin\b|pinus/.test(s)) return "pine";
-  if (/ficus/.test(s)) return "ficus";
-  if (/erable|acer\b/.test(s)) return "maple";
-  if (/genev|junip/.test(s)) return "juniper";
-  if (/\borme\b|ulmus/.test(s)) return "elm";
-  if (/olivier|olea/.test(s)) return "olive";
-  if (/azal|rhodo|satsuki/.test(s)) return "azalea";
-  if (/buis|buxus/.test(s)) return "boxwood";
-  if (/crassula|jade|portulac/.test(s)) return "jade";
+  const rules = [
+    [/figuier|ficus carica/, "fig"],
+    [/ficus/, "ficus"],
+    [/\bpin\b|pinus/, "pine"],
+    [/genev|junip/, "juniper"],
+    [/cedre|cedrus/, "cedar"],
+    [/meleze|larix/, "larch"],
+    [/epicea|picea/, "spruce"],
+    [/\bif\b|taxus/, "yew"],
+    [/cypres chauve|taxodium|cryptomer|metasequoia|sequoia/, "baldcypress"],
+    [/cypres|chamaecyparis|cupressus/, "cypress"],
+    [/conifere/, "g_conifer"],
+    [/erable|\bacer\b/, "maple"],
+    [/\borme\b|ulmus/, "elm"],
+    [/hetre|fagus/, "beech"],
+    [/charme|carpinus/, "hornbeam"],
+    [/zelkova|keyaki/, "zelkova"],
+    [/chene|quercus/, "oak"],
+    [/bouleau|betula/, "birch"],
+    [/saule|salix/, "willow"],
+    [/tilleul|tilia/, "linden"],
+    [/sorbier|sorbus|cormier/, "rowan"],
+    [/ginkgo/, "ginkgo"],
+    [/cerisier|prunier|prunus|abricotier|sakura|\bume\b/, "prunus"],
+    [/pommetier|malus/, "crabapple"],
+    [/cognassier|chaenomeles|cydonia/, "quince"],
+    [/aubepine|crataegus/, "hawthorn"],
+    [/cotoneaster|pyracantha|buisson ardent/, "cotoneaster"],
+    [/glycine|wisteria/, "wisteria"],
+    [/grenadier|punica/, "pomegranate"],
+    [/camelia|camellia/, "camellia"],
+    [/lagerstroemia|lilas des indes/, "crapemyrtle"],
+    [/jasmin/, "jasmine"],
+    [/citron|oranger|mandarin|kumquat|agrume|citrus|calamondin/, "citrus"],
+    [/azal|rhodo|satsuki/, "azalea"],
+    [/buis|buxus/, "boxwood"],
+    [/olivier|olea/, "olive"],
+    [/myrte|myrtus/, "myrtle"],
+    [/laurier|laurus/, "laurel"],
+    [/houx|\bilex\b/, "holly"],
+    [/pistach/, "pistachio"],
+    [/carmona|fukien|ehretia/, "carmona"],
+    [/serissa/, "serissa"],
+    [/sageretia/, "sageretia"],
+    [/schefflera|arbre ombrelle|heptapleurum/, "schefflera"],
+    [/pachira|chataignier de guyane|money tree/, "pachira"],
+    [/bougainvill/, "bougainvillea"],
+    [/hibiscus/, "hibiscus"]
+  ];
+  for (const [re, key] of rules) if (re.test(s)) return key;
   return null;
 }
 
@@ -356,9 +454,9 @@ function renderHome() {
   <div class="stats"><div class="stat"><span class="symbol">🌳</span><strong>${act.length}</strong><span>Bonsaïs</span></div><div class="stat"><span class="symbol">💧</span><strong>${db.events.filter(e => e.type === "Arrosage").length}</strong><span>Arrosages notés</span></div><div class="stat"><span class="symbol">日</span><strong>${db.events.length}</strong><span>Soins consignés</span></div></div>
   <div class="section-head"><div><h2>Les gestes du jour</h2><p>Prends soin de tes compagnons</p></div></div>
   <div class="quick-actions"><button class="quick" data-quick="Arrosage"><span>💧</span><small>Arroser</small></button><button class="quick" data-quick="Taille"><span>✂️</span><small>Tailler</small></button><button class="quick" data-quick="Fertilisation"><span>🌱</span><small>Nourrir</small></button><button class="quick" data-quick="Rempotage"><span>🪴</span><small>Rempoter</small></button></div>
-  ${homeUpcoming()}
   <div class="section-head"><div><h2>Mes arbres</h2><p>Chaque arbre a son propre rythme</p></div><button class="text-btn" data-page="collection">Tout voir →</button></div>
   ${act.length ? `<div class="tree-list">${act.slice(0, 2).map(treeCard).join("")}</div>` : empty("Ton jardin attend son premier arbre", "Ajoute ton premier bonsaï pour commencer à suivre son histoire.")}
+  ${homeUpcoming()}
   <div class="section-head"><div><h2>Derniers instants</h2><p>Les traces de tes soins</p></div><button class="text-btn" data-page="journal">Journal →</button></div>
   ${latest.length ? `<div class="timeline">${latest.map(eventRow).join("")}</div>` : empty("Le journal est encore vierge", "Tes gestes apparaîtront ici.")}
   <div class="garden-note">庭 — Un bonsaï ne se presse pas. Il s'observe, s'écoute et grandit au fil des saisons.</div>`;
@@ -499,7 +597,7 @@ function tabReminders(t) {
   const ups = upcoming(t.id), cur = SEASONS.find(s => s.k === seasonKey(today()));
   const sel = t.preset || guessPreset(t) || "generic";
   return `<div class="preset-card"><div class="eyebrow">PRÉRÉGLAGE D'ESPÈCE</div><p class="muted">Rythmes indicatifs par saison (pause de l'engrais en été, arrosage espacé l'hiver…). Ajuste-les ensuite selon ton climat et ton arbre. Saison actuelle : ${cur.ic} ${cur.label}.</p>
-   <div class="preset-row"><select id="preset-select" aria-label="Espèce">${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${p.label}</option>`).join("")}</select><button class="btn primary" data-apply-preset="${t.id}">Appliquer</button></div></div>
+   <div class="preset-row"><select id="preset-select" aria-label="Espèce">${presetOptions(sel)}</select><button class="btn primary" data-apply-preset="${t.id}">Appliquer</button></div></div>
   <div class="section-head"><div><h2>Rythme de soins</h2><p>Règle la fréquence pour ${esc(t.name)}</p></div></div>
   ${REM_TYPES.map(rt => remCard(t, rt)).join("")}
   <div class="section-head"><div><h2>Prochaines interventions</h2><p>Calculées depuis le dernier soin noté</p></div></div>

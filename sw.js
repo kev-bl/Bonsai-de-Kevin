@@ -1,4 +1,4 @@
-const CACHE = "bonsai-kevin-v2-7";
+const CACHE = "bonsai-kevin-v2-8";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {

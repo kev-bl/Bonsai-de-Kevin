@@ -109,6 +109,44 @@ async function sendPush(env, sub, message) {
   });
 }
 
+/* ---------- alerte météo (prévisions Open-Meteo, gratuit, sans clé) ---------- */
+async function fetchForecast(lat, lon, tz, cache) {
+  const ck = `${lat},${lon},${tz}`;
+  if (cache && cache.has(ck)) return cache.get(ck);
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&timezone=${encodeURIComponent(tz)}&forecast_days=2`;
+  const r = await fetch(u);
+  if (!r.ok) throw new Error("meteo " + r.status);
+  const j = await r.json(), d = j && j.daily;
+  if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("meteo vide");
+  const days = d.time.map((t, i) => ({ d: t, min: Number(d.temperature_2m_min[i]), max: Number(d.temperature_2m_max[i]) }));
+  if (cache) cache.set(ck, days);
+  return days;
+}
+const HARD_FROST = -5;
+const fmtNames = (arr) => { const u = [...new Set(arr)]; return u.length > 5 ? u.slice(0, 5).join(", ") + "…" : u.join(", "); };
+const deg = (n) => `${Math.round(n)} °C`;
+/* Renvoie la liste des alertes pour ces prévisions : gel (nuit qui vient), gel fort, forte chaleur */
+function weatherAlerts(days, wx) {
+  const out = [], trees = wx.trees || [];
+  if (!days || !days.length || !trees.length) return out;
+  const night = (days[1] || days[0]).min;           // la nuit qui vient = minimum de demain matin
+  const hot = Math.max(days[0].max, days[1] ? days[1].max : -99);
+  const hotDay = days[0].max >= wx.chaleur ? "aujourd'hui" : "demain";
+  if (night <= HARD_FROST) {
+    out.push({ k: "hardfrost", text: `🥶 Gel fort cette nuit (${deg(night)}) : protège tous tes arbres d'extérieur (voile d'hivernage, pots contre un mur ou à l'abri, paillage sur le substrat).` });
+  } else {
+    const fragile = trees.filter((t) => t.f && night <= wx.gel - (t.s ? 2 : 0)).map((t) => t.n);
+    if (fragile.length) out.push({ k: "frost", text: `🥶 Gel annoncé cette nuit (${deg(night)}) : rentre ${fmtNames(fragile)} à l'abri.` });
+  }
+  if (hot >= wx.chaleur) out.push({ k: "heat", text: `🔥 Forte chaleur ${hotDay} (${deg(hot)}) : ombre l'après-midi, arrose matin et soir si besoin${trees.length ? ` — ${fmtNames(trees.map((t) => t.n))}` : ""}.` });
+  return out;
+}
+function weatherMessage(days, wx) {
+  const al = weatherAlerts(days, wx);
+  if (!al.length) return null;
+  return { title: "⚠️ Alerte météo", body: al.map((a) => a.text).join("\n").slice(0, 400), tag: "bonsai-meteo", url: "./" };
+}
+
 /* ---------- récapitulatif quotidien ---------- */
 function localParts(tz, now = new Date()) {
   let fmt;
@@ -134,7 +172,8 @@ function buildMessage(due, date) {
   };
 }
 async function runDigest(env, now = new Date()) {
-  const out = { checked: 0, sent: 0, removed: 0, errors: 0 };
+  const out = { checked: 0, sent: 0, removed: 0, errors: 0, weather: 0 };
+  const cache = new Map();
   let cursor;
   do {
     const page = await env.KV.list({ prefix: "s:", cursor });
@@ -143,15 +182,36 @@ async function runDigest(env, now = new Date()) {
       if (!rec || !rec.sub) continue;
       out.checked++;
       const { date, hour } = localParts(rec.tz, now);
-      if (hour < (rec.hour ?? 9) || rec.lastNotified === date) continue;
-      const due = (rec.items || []).filter((it) => it.d <= date);
-      if (!due.length) continue;
-      try {
-        const res = await sendPush(env, rec.sub, buildMessage(due, date));
-        if (res.status === 404 || res.status === 410) { await env.KV.delete(k.name); out.removed++; }
-        else if (res.ok) { rec.lastNotified = date; await env.KV.put(k.name, JSON.stringify(rec), { expirationTtl: KEEP_SECONDS }); out.sent++; }
-        else out.errors++;
-      } catch { out.errors++; }
+      if (hour < (rec.hour ?? 9)) continue;
+      let changed = false, gone = false;
+      // 1) récapitulatif des soins
+      if (rec.lastNotified !== date) {
+        const due = (rec.items || []).filter((it) => it.d <= date);
+        if (due.length) {
+          try {
+            const res = await sendPush(env, rec.sub, buildMessage(due, date));
+            if (res.status === 404 || res.status === 410) gone = true;
+            else if (res.ok) { rec.lastNotified = date; changed = true; out.sent++; }
+            else out.errors++;
+          } catch { out.errors++; }
+        }
+      }
+      // 2) alerte météo (une vérification par jour)
+      if (!gone && rec.wx && rec.lastWx !== date) {
+        try {
+          const days = await fetchForecast(rec.wx.lat, rec.wx.lon, rec.tz || "Europe/Paris", cache);
+          const msg = weatherMessage(days, rec.wx);
+          if (!msg) { rec.lastWx = date; changed = true; }
+          else {
+            const res = await sendPush(env, rec.sub, msg);
+            if (res.status === 404 || res.status === 410) gone = true;
+            else if (res.ok) { rec.lastWx = date; changed = true; out.weather++; }
+            else out.errors++;
+          }
+        } catch { out.errors++; }
+      }
+      if (gone) { await env.KV.delete(k.name); out.removed++; }
+      else if (changed) await env.KV.put(k.name, JSON.stringify(rec), { expirationTtl: KEEP_SECONDS });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
@@ -209,6 +269,18 @@ async function handleBackup(req, env, url, h) {
   return json({ error: "Introuvable" }, 404, h);
 }
 
+function cleanWx(x) {
+  if (!x || typeof x !== "object") return null;
+  const lat = Number(x.lat), lon = Number(x.lon);
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
+  const clamp = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  return {
+    lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100,
+    gel: clamp(x.gel, -10, 10, 2), chaleur: clamp(x.chaleur, 20, 50, 32),
+    trees: (Array.isArray(x.trees) ? x.trees : []).slice(0, 100).map((t) => ({ n: clip(t && t.n, 40), f: t && t.f ? 1 : 0, s: t && t.s ? 1 : 0 }))
+  };
+}
+
 async function handle(req, env) {
   const h = cors(env, req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -235,12 +307,16 @@ async function handle(req, env) {
     const key = "s:" + (await sha256hex(s.endpoint)).slice(0, 40);
     const old = await env.KV.get(key, "json");
     const hour = Math.min(23, Math.max(0, parseInt(data.hour) || 9));
+    const wx = cleanWx(data.wx);
+    const sameWx = !!(old && old.wx && wx && old.wx.lat === wx.lat && old.wx.lon === wx.lon && old.wx.gel === wx.gel && old.wx.chaleur === wx.chaleur);
     const rec = {
       sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } },
       tz: clip(data.tz, 60) || "Europe/Paris",
       hour,
       items: cleanItems(data.items),
+      wx,
       lastNotified: old ? old.lastNotified : null,
+      lastWx: sameWx ? old.lastWx || null : null, // réglages changés : on revérifie aujourd'hui
       updated: new Date().toISOString()
     };
     await env.KV.put(key, JSON.stringify(rec), { expirationTtl: KEEP_SECONDS });

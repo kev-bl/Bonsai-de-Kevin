@@ -421,7 +421,7 @@ function setSeason(type, key, patch) {
   Object.assign(r.seasons[key], patch);
   save(); render();
 }
-function applyPreset(t, key) {
+function applyPreset(t, key, quiet) {
   const p = PRESETS[key]; if (!p) return;
   t.preset = key; t.reminders = t.reminders || {};
   REM_TYPES.forEach(rt => {
@@ -432,7 +432,7 @@ function applyPreset(t, key) {
     t.reminders[rt.type] = { ...prev, on: true, unit, every: vals[1] || act, seasonal: true, seasons, start: prev.start || today() };
     delete t.reminders[rt.type].postponeTo;
   });
-  save(); render(); toast(`Rythme « ${p.label} » appliqué`);
+  save(); render(); if (!quiet) toast(`Rythme « ${p.label} » appliqué`);
 }
 
 /* ===== Cartes et lignes ===== */
@@ -452,6 +452,7 @@ function renderHome() {
   return `
   <section class="hero"><div class="hero-art"></div><div class="hero-top"><div><div class="eyebrow">盆栽 · L'ART DU TEMPS</div><h2>Un jardin, une<br>histoire vivante.</h2><div class="hero-meta">${act.length} arbre${act.length > 1 ? "s" : ""} dans ta collection</div></div><span style="font-size:28px">🌿</span></div><div class="hero-bottom"><div class="hero-quote">« La patience est la première taille du bonsaï. »</div><button class="hero-cta" data-open="tree">＋ Ajouter</button></div></section>
   <div class="stats"><div class="stat"><span class="symbol">🌳</span><strong>${act.length}</strong><span>Bonsaïs</span></div><div class="stat"><span class="symbol">💧</span><strong>${db.events.filter(e => e.type === "Arrosage").length}</strong><span>Arrosages notés</span></div><div class="stat"><span class="symbol">日</span><strong>${db.events.length}</strong><span>Soins consignés</span></div></div>
+  <div id="wx-slot"></div>
   <div class="section-head"><div><h2>Les gestes du jour</h2><p>Prends soin de tes compagnons</p></div></div>
   <div class="quick-actions"><button class="quick" data-quick="Arrosage"><span>💧</span><small>Arroser</small></button><button class="quick" data-quick="Taille"><span>✂️</span><small>Tailler</small></button><button class="quick" data-quick="Fertilisation"><span>🌱</span><small>Nourrir</small></button><button class="quick" data-quick="Rempotage"><span>🪴</span><small>Rempoter</small></button></div>
   <div class="section-head"><div><h2>Mes arbres</h2><p>Chaque arbre a son propre rythme</p></div><button class="text-btn" data-page="collection">Tout voir →</button></div>
@@ -625,6 +626,7 @@ function render() {
   if (n) tb.insertAdjacentHTML("beforeend", `<i class="badge">${n}</i>`);
   const a = $(".detail-tab.active");
   if (a) { const c = a.parentElement; c.scrollLeft = a.offsetLeft - (c.clientWidth - a.offsetWidth) / 2; }
+  if (page === "home") fillWeatherSlot();
 }
 
 /* ===== Dialogues ===== */
@@ -641,8 +643,18 @@ function openTree(id) {
   $("#tree-status").value = t ? statusOf(t) : "collection";
   $("#tree-notes").value = t?.notes || "";
   $("#tree-photo").value = "";
+  $("#tree-preset-label").hidden = !!t; // pour un arbre existant, le rythme se règle dans l'onglet Rappels
+  $("#tree-preset").innerHTML = `<option value="auto">Automatique (selon l'espèce)</option><option value="none">Aucun pour l'instant</option>` + presetOptions("");
+  $("#tree-preset").value = "auto"; updateAutoPreset();
   $("#tree-dialog").showModal();
 }
+function updateAutoPreset() {
+  const o = $("#tree-preset option[value=auto]"); if (!o) return;
+  const k = guessPreset({ species: $("#tree-species").value, name: $("#tree-name").value });
+  o.textContent = k ? `Automatique : ${PRESETS[k].label}` : "Automatique (espèce non reconnue)";
+}
+$("#tree-species").addEventListener("input", updateAutoPreset);
+$("#tree-name").addEventListener("input", updateAutoPreset);
 function openCare(treeId, type) {
   $("#care-form").reset();
   $("#care-tree").innerHTML = db.trees.filter(t => isActive(t) || t.id === treeId).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
@@ -785,8 +797,12 @@ $("#tree-form").addEventListener("submit", async e => {
     notes: $("#tree-notes").value.trim(), photo, photos: old?.photos || [], reminders: old?.reminders || {},
     measures: old?.measures || [], wires: old?.wires || [], created: old?.created || Date.now()
   };
+  let presetKey = null;
+  if (!old) { const c = $("#tree-preset").value; presetKey = c === "auto" ? guessPreset(t) : c === "none" ? null : c; if (presetKey && !PRESETS[presetKey]) presetKey = null; }
   if (old) db.trees = db.trees.map(x => x.id === id ? t : x); else db.trees.unshift(t);
-  save(); $("#tree-dialog").close(); render(); toast(old ? "Arbre mis à jour" : "Bienvenue dans le jardin");
+  if (presetKey) applyPreset(t, presetKey, true); // enregistre et redessine
+  save(); $("#tree-dialog").close(); render();
+  toast(old ? "Arbre mis à jour" : presetKey ? `Bienvenue dans le jardin · rythme « ${PRESETS[presetKey].label} » appliqué` : "Bienvenue dans le jardin");
 });
 $("#care-form").addEventListener("submit", e => {
   e.preventDefault();
@@ -813,7 +829,7 @@ document.addEventListener("change", async e => {
   if (save()) { render(); toast("Photo ajoutée au carnet"); } else { t.photos.shift(); if (t.photo === src) t.photo = ""; render(); }
 });
 $("#open-settings").addEventListener("click", () => {
-  updatePushUI(); updateBackupUI();
+  updatePushUI(); updateBackupUI(); updateWeatherUI();
   $("#settings-dialog").showModal();
   const u = pushCfg().url; if (u) fetchPushKey(u).catch(() => {});
 });
@@ -869,7 +885,7 @@ async function syncPush(force) {
   try {
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
     if (!sub) return false;
-    const body = JSON.stringify({ subscription: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: c.hour ?? 9, items: pushItems() });
+    const body = JSON.stringify({ subscription: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: c.hour ?? 9, items: pushItems(), wx: wxPayload() });
     if (!force && body === lastPushBody) return true;
     const r = await fetch(c.url + "/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     if (!r.ok) throw Error("HTTP " + r.status);
@@ -1041,6 +1057,84 @@ $("#bk-restore").addEventListener("click", async () => {
   } catch { alert("Impossible de restaurer : vérifie l'adresse, le code et ta connexion."); }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && bkDirty) runBackup(false); });
+
+/* ===== Alerte météo (prévisions Open-Meteo : gratuit, sans clé) ===== */
+const WX_KEY = "bonsai-kevin-weather";
+const WX_HARD = -5;
+function wxCfg() { try { return JSON.parse(localStorage.getItem(WX_KEY)) || {}; } catch { return {}; } }
+function setWxCfg(c) { try { localStorage.setItem(WX_KEY, JSON.stringify(c)); } catch {} }
+function treeFragile(t) { const k = t.preset || guessPreset(t), p = PRESETS[k]; return !!p && (p.g === "Intérieur et tropicales" || k === "citrus"); }
+function wxTrees() { return activeTrees().filter(t => t.place === "Extérieur" || t.place === "Serre froide").map(t => ({ n: t.name, f: treeFragile(t) ? 1 : 0, s: t.place === "Serre froide" ? 1 : 0 })); }
+function wxPayload() { const c = wxCfg(); return c.on && Number.isFinite(c.lat) ? { lat: c.lat, lon: c.lon, gel: c.gel ?? 2, chaleur: c.chaleur ?? 32, trees: wxTrees() } : null; }
+const wxDeg = n => `${Math.round(n)} °C`;
+const wxNames = arr => { const u = [...new Set(arr)]; return u.length > 5 ? u.slice(0, 5).join(", ") + "…" : u.join(", "); };
+function weatherAlerts(days, c, trees) {
+  const out = []; if (!days || !days.length || !trees.length) return out;
+  const night = (days[1] || days[0]).min, hot = Math.max(days[0].max, days[1] ? days[1].max : -99), hotDay = days[0].max >= c.chaleur ? "aujourd'hui" : "demain";
+  if (night <= WX_HARD) out.push(`🥶 Gel fort cette nuit (${wxDeg(night)}) : protège tous tes arbres d'extérieur (voile d'hivernage, pots contre un mur ou à l'abri, paillage sur le substrat).`);
+  else { const f = trees.filter(t => t.f && night <= c.gel - (t.s ? 2 : 0)).map(t => t.n); if (f.length) out.push(`🥶 Gel annoncé cette nuit (${wxDeg(night)}) : rentre ${wxNames(f)} à l'abri.`); }
+  if (hot >= c.chaleur) out.push(`🔥 Forte chaleur ${hotDay} (${wxDeg(hot)}) : ombre l'après-midi, arrose matin et soir si besoin — ${wxNames(trees.map(t => t.n))}.`);
+  return out;
+}
+let wxCache = null;
+async function wxForecast(c, force) {
+  if (!force && wxCache && wxCache.k === `${c.lat},${c.lon}` && Date.now() - wxCache.t < 3600e3) return wxCache.days;
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&daily=temperature_2m_min,temperature_2m_max&timezone=auto&forecast_days=2`);
+  if (!r.ok) throw Error("HTTP " + r.status);
+  const d = (await r.json()).daily, days = d.time.map((x, i) => ({ d: x, min: Number(d.temperature_2m_min[i]), max: Number(d.temperature_2m_max[i]) }));
+  wxCache = { k: `${c.lat},${c.lon}`, t: Date.now(), days }; return days;
+}
+async function fillWeatherSlot() {
+  const slot = $("#wx-slot"), c = wxCfg(); if (!slot || !c.on || !Number.isFinite(c.lat)) return;
+  try {
+    const days = await wxForecast(c), al = weatherAlerts(days, { gel: c.gel ?? 2, chaleur: c.chaleur ?? 32 }, wxTrees()), s = $("#wx-slot"); if (!s) return;
+    const night = (days[1] || days[0]).min;
+    s.innerHTML = al.length ? `<div class="wx-card warn"><strong>⚠️ Alerte météo${c.place ? " · " + esc(c.place) : ""}</strong>${al.map(x => `<p>${esc(x)}</p>`).join("")}</div>`
+      : `<div class="wx-card">🌤️ ${esc(c.place || "Météo")} : minimum ${wxDeg(night)} cette nuit, maximum ${wxDeg(days[0].max)} aujourd'hui — rien à signaler.</div>`;
+  } catch {}
+}
+function updateWeatherUI() {
+  const c = wxCfg(), el = $("#wx-status"); if (!el) return;
+  if (c.place) $("#wx-city").placeholder = c.place;
+  $("#wx-gel").value = String(c.gel ?? 2); $("#wx-heat").value = String(c.chaleur ?? 32);
+  const push = pushCfg().enabled;
+  el.textContent = c.on ? `✅ Active — ${c.place || "position enregistrée"} : gel (arbres fragiles) à ${c.gel ?? 2} °C, forte chaleur à ${c.chaleur ?? 32} °C.${push ? ` Notification à ${pushCfg().hour ?? 9} h si besoin.` : " L'alerte s'affiche sur l'accueil. Active aussi les notifications pour être prévenu app fermée."}`
+    : "Pas encore activée. Tu seras prévenu quand le gel menace tes arbres sensibles ou en cas de forte chaleur. Données météo : Open-Meteo.com.";
+  $("#wx-enable").hidden = !!c.on; $("#wx-disable").hidden = !c.on; $("#wx-check").hidden = !c.on;
+}
+let wxPick = null;
+$("#wx-search").addEventListener("click", async () => {
+  const q = ($("#wx-city").value || "").trim(); if (q.length < 2) { alert("Écris le nom d'une ville."); return; }
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=fr&format=json`);
+    const res = ((await r.json()).results || []);
+    if (!res.length) { alert("Aucune ville trouvée. Essaie avec un autre nom."); return; }
+    const sel = $("#wx-results"); sel.hidden = false;
+    sel.innerHTML = res.map((x, i) => `<option value="${i}">${esc(x.name)}${x.admin1 ? ", " + esc(x.admin1) : ""} (${esc(x.country || "")})</option>`).join("");
+    wxPick = res; sel.value = "0";
+  } catch { alert("Impossible de chercher la ville. Vérifie ta connexion."); }
+});
+$("#wx-geo").addEventListener("click", () => {
+  if (!navigator.geolocation) { alert("La localisation n'est pas disponible sur cet appareil."); return; }
+  navigator.geolocation.getCurrentPosition(p => { wxPick = [{ name: "Ma position", latitude: p.coords.latitude, longitude: p.coords.longitude }]; $("#wx-results").hidden = true; toast("Position récupérée ✓"); },
+    () => alert("Position refusée. Cherche plutôt ta ville par son nom."), { timeout: 10000 });
+});
+$("#wx-enable").addEventListener("click", async () => {
+  const c = wxCfg(), pick = wxPick && wxPick[Number($("#wx-results").hidden ? 0 : $("#wx-results").value) || 0];
+  const lat = pick ? pick.latitude : c.lat, lon = pick ? pick.longitude : c.lon;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) { alert("Cherche d'abord ta ville (ou utilise ta position)."); return; }
+  setWxCfg({ on: true, lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, place: pick ? pick.name : c.place, gel: Number($("#wx-gel").value), chaleur: Number($("#wx-heat").value) });
+  wxCache = null; updateWeatherUI(); syncPush(true); render(); toast("Alerte météo activée ✓");
+});
+$("#wx-disable").addEventListener("click", () => { setWxCfg({ ...wxCfg(), on: false }); updateWeatherUI(); syncPush(true); render(); toast("Alerte météo désactivée"); });
+["#wx-gel", "#wx-heat"].forEach(s => $(s).addEventListener("change", () => { const c = wxCfg(); if (!c.on) return; setWxCfg({ ...c, gel: Number($("#wx-gel").value), chaleur: Number($("#wx-heat").value) }); wxCache = null; updateWeatherUI(); syncPush(true); render(); }));
+$("#wx-check").addEventListener("click", async () => {
+  const c = wxCfg();
+  try {
+    const days = await wxForecast(c, true), al = weatherAlerts(days, { gel: c.gel ?? 2, chaleur: c.chaleur ?? 32 }, wxTrees()), n = days[1] || days[0];
+    alert(`${c.place || "Ta position"}\nCette nuit : minimum ${wxDeg(n.min)}\nAujourd'hui : maximum ${wxDeg(days[0].max)}\n\n` + (al.length ? al.join("\n\n") : "Rien à signaler pour tes arbres."));
+  } catch { alert("Impossible de récupérer la météo. Vérifie ta connexion."); }
+});
 
 render();
 schedulePushSync();

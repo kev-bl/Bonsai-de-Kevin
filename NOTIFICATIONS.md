@@ -117,3 +117,14 @@ Le service peut aussi garder **une copie de tes données** (arbres, photos, note
 - Limite : 24 Mo (les photos comptent). Au-delà, exporte à la main.
 - Sans activité pendant 13 mois, la copie est supprimée. « Désactiver » propose de la supprimer tout de suite.
 - Quiconque connaît le code et l'adresse du service peut lire la copie : ne le partage pas.
+
+## Alerte météo (gel et forte chaleur)
+
+Le même service peut te prévenir quand le gel menace tes arbres ou en cas de forte chaleur. Les prévisions viennent d'**Open-Meteo.com** (gratuit, sans compte ni clé).
+
+- **Activer** : Paramètres → Alerte météo → tape ta ville → « Chercher la ville » (ou « Utiliser ma position ») → choisis les seuils → « Activer l'alerte météo ». Rien à réinstaller côté Cloudflare, il suffit de mettre à jour `worker.js`.
+- **Où tu la vois** : sur l'accueil de l'app (bandeau orangé) et, si les notifications sont activées, par une notification « ⚠️ Alerte météo » à l'heure du récapitulatif, au plus une fois par jour.
+- **Gel** : on regarde la nuit qui vient. Les arbres sensibles (espèces tropicales et d'intérieur, agrumes) sont signalés dès ton seuil (2 °C conseillé) ; en « Serre froide », avec 2 °C de marge. Dès −5 °C, l'alerte concerne tous les arbres d'extérieur (voile d'hivernage, pots à l'abri).
+- **Chaleur** : à partir de ton seuil (32 °C conseillé), aujourd'hui ou demain.
+- Seuls les arbres placés en « Extérieur » ou « Serre froide » sont concernés.
+- Le service ne garde que ta position arrondie à ~1 km, tes seuils et les noms de tes arbres d'extérieur.

@@ -154,3 +154,13 @@
 .push-box .muted{margin:8px 0 4px}
 .push-box .settings-actions{margin-top:12px}
 .push-box .tiny{margin-top:12px}
+
+/* V2.4 : alerte météo, champ rythme, date qui ne déborde plus */
+label[hidden],select[hidden]{display:none!important}
+.wx-card{background:#eef3ea;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:6px 0 4px;font-size:12px;color:#44574a;line-height:1.5}
+.wx-card.warn{background:#fdf0e2;border-color:#f0c995;color:#6a4a1d}
+.wx-card.warn strong{display:block;font-size:13px;margin-bottom:4px;color:#7a4b10}
+.wx-card p{margin:5px 0 0}
+.form-grid>label{min-width:0}
+.modal input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}
+#wx-results{margin:10px 0 4px}

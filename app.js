@@ -436,10 +436,15 @@ function applyPreset(t, key, quiet) {
 }
 
 /* ===== Cartes et lignes ===== */
+function frameStyle(t) {
+  const f = t.frame; if (!f) return "";
+  const x = +f.x, y = +f.y, z = +f.z; if (![x, y, z].every(Number.isFinite)) return "";
+  return ` style="object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;transform:scale(${z})"`;
+}
 function treeCard(t) {
   const events = db.events.filter(e => e.treeId === t.id), h = health(t), st = statusOf(t);
   const zoom = t.photo ? `data-zoom="${t.id}:${Math.max(0, treePhotos(t).findIndex(p => p.src === t.photo))}"` : "";
-  return `<article class="tree-card tree-card-clickable" data-tree-open="${t.id}" role="button" tabindex="0" aria-label="Ouvrir la fiche de ${esc(t.name)}"><div class="tree-thumb">${t.photo ? `<img src="${t.photo}" alt="${esc(t.name)}" ${zoom}>` : `<span class="tree-emoji">🌳</span>`}</div><div class="tree-info"><h3>${esc(t.name)}</h3><p>${esc(t.species || "Espèce non renseignée")} · ${esc(t.place || "")}${t.style ? ` · ${esc(t.style)}` : ""}</p><div class="tree-meta"><span class="pill">${age(t.date)}</span><span class="pill">${events.length ? `${events.length} soin${events.length > 1 ? "s" : ""} noté${events.length > 1 ? "s" : ""}` : "À découvrir"}</span>${st !== "collection" ? `<span class="pill pill-status">${STATUS_LABEL[st]}</span>` : ""}${h ? `<span class="pill health ${h.cls}">${h.label}</span>` : ""}</div><div class="tree-actions"><button class="mini-btn" data-care="${t.id}">＋ Soin</button><button class="mini-btn" data-edit="${t.id}">Modifier</button><button class="mini-btn" data-delete="${t.id}">Supprimer</button></div></div></article>`;
+  return `<article class="tree-card tree-card-clickable" data-tree-open="${t.id}" role="button" tabindex="0" aria-label="Ouvrir la fiche de ${esc(t.name)}"><div class="tree-thumb">${t.photo ? `<img src="${t.photo}" alt="${esc(t.name)}" ${zoom}${frameStyle(t)}>` : `<span class="tree-emoji">🌳</span>`}</div><div class="tree-info"><h3>${esc(t.name)}</h3><p>${esc(t.species || "Espèce non renseignée")} · ${esc(t.place || "")}${t.style ? ` · ${esc(t.style)}` : ""}</p><div class="tree-meta"><span class="pill">${age(t.date)}</span><span class="pill">${events.length ? `${events.length} soin${events.length > 1 ? "s" : ""} noté${events.length > 1 ? "s" : ""}` : "À découvrir"}</span>${st !== "collection" ? `<span class="pill pill-status">${STATUS_LABEL[st]}</span>` : ""}${h ? `<span class="pill health ${h.cls}">${h.label}</span>` : ""}</div><div class="tree-actions"><button class="mini-btn" data-care="${t.id}">＋ Soin</button><button class="mini-btn" data-edit="${t.id}">Modifier</button><button class="mini-btn" data-delete="${t.id}">Supprimer</button></div></div></article>`;
 }
 function eventRow(e) {
   const t = tree(e.treeId);
@@ -451,7 +456,7 @@ function renderHome() {
   const latest = [...db.events].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), act = activeTrees();
   return `
   <section class="hero"><div class="hero-art"></div><div class="hero-top"><div><div class="eyebrow">盆栽 · L'ART DU TEMPS</div><h2>Un jardin, une<br>histoire vivante.</h2><div class="hero-meta">${act.length} arbre${act.length > 1 ? "s" : ""} dans ta collection</div></div><span style="font-size:28px">🌿</span></div><div class="hero-bottom"><div class="hero-quote">« La patience est la première taille du bonsaï. »</div><button class="hero-cta" data-open="tree">＋ Ajouter</button></div></section>
-  <div class="stats"><div class="stat"><span class="symbol">🌳</span><strong>${act.length}</strong><span>Bonsaïs</span></div><div class="stat"><span class="symbol">💧</span><strong>${db.events.filter(e => e.type === "Arrosage").length}</strong><span>Arrosages notés</span></div><div class="stat"><span class="symbol">日</span><strong>${db.events.length}</strong><span>Soins consignés</span></div></div>
+  <div class="stats"><button type="button" class="stat stat-link" data-page="collection" aria-label="Ouvrir ma collection"><span class="symbol">🌳</span><strong>${act.length}</strong><span>Bonsaïs</span></button><div class="stat"><span class="symbol">💧</span><strong>${db.events.filter(e => e.type === "Arrosage").length}</strong><span>Arrosages notés</span></div><div class="stat"><span class="symbol">日</span><strong>${db.events.length}</strong><span>Soins consignés</span></div></div>
   <div id="wx-slot"></div>
   <div class="section-head"><div><h2>Les gestes du jour</h2><p>Prends soin de tes compagnons</p></div></div>
   <div class="quick-actions"><button class="quick" data-quick="Arrosage"><span>💧</span><small>Arroser</small></button><button class="quick" data-quick="Taille"><span>✂️</span><small>Tailler</small></button><button class="quick" data-quick="Fertilisation"><span>🌱</span><small>Nourrir</small></button><button class="quick" data-quick="Rempotage"><span>🪴</span><small>Rempoter</small></button></div>
@@ -508,7 +513,7 @@ function renderTasks() {
 /* ===== Fiche arbre ===== */
 function tabInfos(t, { photos }) {
   const idx = Math.max(0, photos.findIndex(p => p.src === t.photo));
-  return `<div class="detail-panel"><div class="detail-photo">${t.photo ? `<img src="${t.photo}" alt="${esc(t.name)}" data-zoom="${t.id}:${idx}">` : "<span>🌳</span>"}</div>
+  return `<div class="detail-panel"><div class="detail-photo">${t.photo ? `<img src="${t.photo}" alt="${esc(t.name)}" data-zoom="${t.id}:${idx}"${frameStyle(t)}><button type="button" class="frame-btn" data-frame="${t.id}">✂︎ Recadrer</button>` : "<span>🌳</span>"}</div>
   <div class="detail-facts"><div><small>Espèce</small><strong>${esc(t.species || "Non renseignée")}</strong></div><div><small>Emplacement</small><strong>${esc(t.place || "Non renseigné")}</strong></div><div><small>Style</small><strong>${esc(t.style || "Non renseigné")}</strong></div><div><small>Statut</small><strong>${STATUS_LABEL[statusOf(t)]}</strong></div><div><small>Acquis le</small><strong>${fmt(t.date)}</strong></div><div><small>Dans le jardin</small><strong>${age(t.date)}</strong></div></div>
   <div class="detail-notes"><span class="eyebrow">NOTES PERSONNELLES</span><p>${esc(t.notes || "Aucune note pour le moment.")}</p></div>
   <div class="btn-row"><button class="btn secondary" data-edit="${t.id}">Modifier les informations</button><button class="btn secondary" data-share="${t.id}">Partager cet arbre</button></div></div>`;
@@ -735,6 +740,7 @@ document.addEventListener("click", e => {
   if (d.detailTab) { detailTab = d.detailTab; compareMode = false; compareSel = []; render(); return; }
   if (b.hasAttribute("data-back-collection")) { page = "collection"; render(); return; }
   if (d.openTaskTree) { openTask(d.openTaskTree); return; }
+  if (d.frame) { openFrame(d.frame); return; }
   if (d.addPhoto) { $("#tree-photo-add").click(); return; }
   if (b.hasAttribute("data-compare-toggle")) { compareMode = !compareMode; compareSel = []; render(); return; }
   if (d.applyPreset) { const t = tree(d.applyPreset); if (t) applyPreset(t, $("#preset-select").value); return; }
@@ -1057,6 +1063,27 @@ $("#bk-restore").addEventListener("click", async () => {
   } catch { alert("Impossible de restaurer : vérifie l'adresse, le code et ta connexion."); }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && bkDirty) runBackup(false); });
+
+/* ===== Recadrage de la photo de présentation ===== */
+let FR = null;
+function frameApply() {
+  const st = `object-position:${FR.x}% ${FR.y}%;transform-origin:${FR.x}% ${FR.y}%;transform:scale(${FR.z})`;
+  $$("#frame-dialog .frame-prev img").forEach(i => i.setAttribute("style", st));
+}
+function openFrame(id) {
+  const t = tree(id); if (!t || !t.photo) return;
+  const f = t.frame || {}; FR = { id, x: Number.isFinite(+f.x) ? +f.x : 50, y: Number.isFinite(+f.y) ? +f.y : 50, z: Number.isFinite(+f.z) ? +f.z : 1 };
+  $$("#frame-dialog .frame-prev img").forEach(i => { i.src = t.photo; });
+  $("#frame-x").value = FR.x; $("#frame-y").value = FR.y; $("#frame-z").value = Math.round(FR.z * 100);
+  frameApply(); $("#frame-dialog").showModal();
+}
+["#frame-x", "#frame-y", "#frame-z"].forEach(s => $(s).addEventListener("input", () => { FR.x = +$("#frame-x").value; FR.y = +$("#frame-y").value; FR.z = +$("#frame-z").value / 100; frameApply(); }));
+$("#frame-reset").addEventListener("click", () => { FR.x = 50; FR.y = 50; FR.z = 1; $("#frame-x").value = 50; $("#frame-y").value = 50; $("#frame-z").value = 100; frameApply(); });
+$("#frame-save").addEventListener("click", () => {
+  const t = FR && tree(FR.id); if (!t) return;
+  if (FR.x === 50 && FR.y === 50 && FR.z === 1) delete t.frame; else t.frame = { x: FR.x, y: FR.y, z: Math.round(FR.z * 100) / 100 };
+  save(); $("#frame-dialog").close(); render(); toast("Cadrage enregistré");
+});
 
 /* ===== Alerte météo (prévisions Open-Meteo : gratuit, sans clé) ===== */
 const WX_KEY = "bonsai-kevin-weather";

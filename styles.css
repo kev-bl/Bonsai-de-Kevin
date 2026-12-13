@@ -164,3 +164,14 @@ label[hidden],select[hidden]{display:none!important}
 .form-grid>label{min-width:0}
 .modal input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}
 #wx-results{margin:10px 0 4px}
+
+/* V2.4 : tuile Bonsaïs cliquable, recadrage de la photo */
+button.stat{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;display:block;-webkit-appearance:none;appearance:none}
+button.stat:active{transform:scale(.98)}
+.detail-photo{position:relative}
+.frame-btn{position:absolute;right:10px;bottom:10px;border:0;border-radius:20px;background:#10251dcc;color:#fff;font-size:11px;padding:7px 12px;backdrop-filter:blur(4px)}
+.frame-prev-row{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px}
+.frame-prev{overflow:hidden;border-radius:13px;background:#d7dfc9}
+.frame-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.frame-wide{flex:1;height:100px}.frame-sq{width:94px;height:94px;flex-shrink:0}
+.modal input[type=range]{padding:0;border:0;background:none;accent-color:var(--forest);height:28px}

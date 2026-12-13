@@ -77,6 +77,15 @@
     </form>
   </dialog>
 
+  <dialog id="frame-dialog" class="modal">
+    <div class="modal-head"><div><span class="eyebrow">写真 · CADRAGE</span><h2>Recadrer la photo</h2></div><button type="button" class="icon-btn" data-close="frame-dialog" aria-label="Fermer">×</button></div>
+    <p class="muted">Règle le cadrage de la photo de présentation. Tu vois ici le rendu sur la fiche (grand format) et dans la collection (carré).</p>
+    <div class="frame-prev-row"><div class="frame-prev frame-wide"><img alt=""></div><div class="frame-prev frame-sq"><img alt=""></div></div>
+    <label>Horizontal<input id="frame-x" type="range" min="0" max="100" step="1"></label>
+    <label>Vertical<input id="frame-y" type="range" min="0" max="100" step="1"></label>
+    <label>Zoom<input id="frame-z" type="range" min="100" max="250" step="5"></label>
+    <div class="modal-actions"><button type="button" class="btn secondary" id="frame-reset">Réinitialiser</button><button type="button" class="btn primary" id="frame-save">Enregistrer</button></div>
+  </dialog>
   <dialog id="settings-dialog" class="modal">
     <div class="modal-head"><div><div class="eyebrow">設定 · PRÉFÉRENCES</div><h2>Mon jardin</h2></div><button class="icon-btn" data-close="settings-dialog">✕</button></div>
     <p class="muted">Tes données sont enregistrées sur cet appareil. Pense à exporter une sauvegarde régulièrement.</p>
